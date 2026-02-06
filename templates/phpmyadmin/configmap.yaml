@@ -1,0 +1,16 @@
+{{- if .Values.phpmyadmin.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "helm-weekly.fullname" . }}-phpmyadmin
+  namespace: {{ include "helm-weekly.namespace" . }}
+  labels:
+    {{- include "helm-weekly.labels" . | nindent 4 }}
+    app.kubernetes.io/component: phpmyadmin
+data:
+  config.user.inc.php: |
+    <?php
+    $cfg['Servers'][1]['auth_type'] = 'cookie';
+    $cfg['Servers'][1]['host'] = getenv('PMA_HOST') ?: 'mysql';
+    $cfg['Servers'][1]['port'] = getenv('PMA_PORT') ?: '3306';
+{{- end }}

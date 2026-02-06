@@ -1,0 +1,16 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+*.bak
+.vscode/
+.idea/
+
+# Helm
+charts/
+*.tgz
+Chart.lock
+
+# Logs
+*.log

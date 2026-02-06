@@ -1,0 +1,13 @@
+laravel:
+  ingress:
+    host: ""
+
+phpmyadmin:
+  enabled: true
+  ingress:
+    host: ""
+    path: /pma(/|$)(.*)
+    pathType: ImplementationSpecific
+    useRegex: true
+    rewriteTarget: /$2
+  absoluteUri: "http://192.168.1.85/pma/"

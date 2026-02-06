@@ -1,0 +1,103 @@
+namespace: laravel
+namespaceCreate: true
+
+laravel:
+  image:
+    repository: bitnami/laravel
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicaCount: 1
+  ingress:
+    enabled: true
+    className: nginx
+    host: laravel.local
+    path: /
+    pathType: Prefix
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+      gpu: 0
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+      gpu: 0
+  persistence:
+    enabled: true
+    size: 512Mi
+    accessModes:
+      - ReadWriteOnce
+    mountPath: /opt/bitnami/laravel/public
+  probes:
+    liveness:
+      path: /
+      initialDelaySeconds: 30
+      periodSeconds: 10
+      timeoutSeconds: 2
+      failureThreshold: 3
+    readiness:
+      path: /
+      initialDelaySeconds: 10
+      periodSeconds: 5
+      timeoutSeconds: 2
+      failureThreshold: 3
+
+mysql:
+  image:
+    repository: mysql
+    tag: "8.0"
+    pullPolicy: IfNotPresent
+  auth:
+    rootPassword: rootpass
+    database: laraveldb
+    user: laravel
+    password: laravelpass
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+      gpu: 0
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+      gpu: 0
+  persistence:
+    size: 1Gi
+    accessModes:
+      - ReadWriteOnce
+
+phpmyadmin:
+  enabled: true
+  image:
+    repository: phpmyadmin
+    tag: latest
+    pullPolicy: IfNotPresent
+  ingress:
+    enabled: true
+    className: nginx
+    host: pma.local
+    path: /
+    pathType: Prefix
+    useRegex: false
+    rewriteTarget: ""
+  absoluteUri: ""
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+      gpu: 0
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+      gpu: 0
+
+seed:
+  enabled: true
+
+backup:
+  enabled: false
+  schedule: "0 2 * * *"
+  persistence:
+    size: 1Gi
+    accessModes:
+      - ReadWriteOnce

@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "helm-weekly.fullname" . }}-laravel-pages
+  namespace: {{ include "helm-weekly.namespace" . }}
+  labels:
+    {{- include "helm-weekly.labels" . | nindent 4 }}
+    app.kubernetes.io/component: laravel
+binaryData:
+  stemdo-logo.png: {{ .Files.Get "files/laravel-pages/stemdo-logo.png" | b64enc }}
+data:
+  index.php: |-
+{{ .Files.Get "files/laravel-pages/index.php" | indent 4 }}
+  health.php: |-
+{{ .Files.Get "files/laravel-pages/health.php" | indent 4 }}

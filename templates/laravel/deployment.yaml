@@ -1,0 +1,131 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "helm-weekly.fullname" . }}-laravel
+  namespace: {{ include "helm-weekly.namespace" . }}
+  labels:
+    {{- include "helm-weekly.labels" . | nindent 4 }}
+    app.kubernetes.io/component: laravel
+spec:
+  replicas: {{ .Values.laravel.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: laravel
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: laravel
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      {{- if .Values.laravel.persistence.enabled }}
+      initContainers:
+        - name: laravel-seed-public
+          image: {{ .Values.laravel.image.repository }}:{{ .Values.laravel.image.tag }}
+          imagePullPolicy: {{ .Values.laravel.image.pullPolicy }}
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              if [ ! -f /data/public/index.php ]; then
+                mkdir -p /data/public
+                cp -R /opt/bitnami/laravel/public/. /data/public
+              fi
+              if [ -f /seed/pages/index.php ]; then
+                cp /seed/pages/index.php /data/public/index.php
+              fi
+              if [ -f /seed/pages/health.php ]; then
+                cp /seed/pages/health.php /data/public/health.php
+              fi
+              if [ -f /seed/pages/stemdo-logo.png ]; then
+                mkdir -p /data/public/assets
+                cp /seed/pages/stemdo-logo.png /data/public/assets/stemdo-logo.png
+              fi
+          volumeMounts:
+            - name: laravel-data
+              mountPath: /data/public
+            - name: laravel-pages
+              mountPath: /seed/pages
+              readOnly: true
+      {{- end }}
+      containers:
+        - name: laravel
+          image: {{ .Values.laravel.image.repository }}:{{ .Values.laravel.image.tag }}
+          imagePullPolicy: {{ .Values.laravel.image.pullPolicy }}
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              cd /opt/bitnami/laravel
+              if [ ! -f .env ] && [ -f .env.example ]; then
+                cp .env.example .env
+              fi
+              php artisan key:generate --force || true
+              php artisan serve --host=0.0.0.0 --port=8000
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DB_CONNECTION
+              value: mysql
+            - name: DB_HOST
+              value: {{ include "helm-weekly.fullname" . }}-mysql
+            - name: DB_PORT
+              value: "3306"
+            - name: DB_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "helm-weekly.fullname" . }}-mysql
+                  key: MYSQL_DATABASE
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "helm-weekly.fullname" . }}-mysql
+                  key: MYSQL_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "helm-weekly.fullname" . }}-mysql
+                  key: MYSQL_PASSWORD
+            - name: SESSION_DRIVER
+              value: file
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.laravel.probes.liveness.path }}
+              port: 8000
+            initialDelaySeconds: {{ .Values.laravel.probes.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.laravel.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.laravel.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.laravel.probes.liveness.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.laravel.probes.readiness.path }}
+              port: 8000
+            initialDelaySeconds: {{ .Values.laravel.probes.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.laravel.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.laravel.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.laravel.probes.readiness.failureThreshold }}
+          resources:
+            requests:
+              cpu: {{ .Values.laravel.resources.requests.cpu | quote }}
+              memory: {{ .Values.laravel.resources.requests.memory | quote }}
+              {{- if gt (int .Values.laravel.resources.requests.gpu) 0 }}
+              nvidia.com/gpu: {{ .Values.laravel.resources.requests.gpu }}
+              {{- end }}
+            limits:
+              cpu: {{ .Values.laravel.resources.limits.cpu | quote }}
+              memory: {{ .Values.laravel.resources.limits.memory | quote }}
+              {{- if gt (int .Values.laravel.resources.limits.gpu) 0 }}
+              nvidia.com/gpu: {{ .Values.laravel.resources.limits.gpu }}
+              {{- end }}
+          {{- if .Values.laravel.persistence.enabled }}
+          volumeMounts:
+            - name: laravel-data
+              mountPath: {{ .Values.laravel.persistence.mountPath }}
+          {{- end }}
+      {{- if .Values.laravel.persistence.enabled }}
+      volumes:
+        - name: laravel-data
+          persistentVolumeClaim:
+            claimName: {{ include "helm-weekly.fullname" . }}-laravel-pvc
+        - name: laravel-pages
+          configMap:
+            name: {{ include "helm-weekly.fullname" . }}-laravel-pages
+      {{- end }}

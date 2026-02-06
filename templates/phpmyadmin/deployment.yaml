@@ -1,0 +1,58 @@
+{{- if .Values.phpmyadmin.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "helm-weekly.fullname" . }}-phpmyadmin
+  namespace: {{ include "helm-weekly.namespace" . }}
+  labels:
+    {{- include "helm-weekly.labels" . | nindent 4 }}
+    app.kubernetes.io/component: phpmyadmin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: phpmyadmin
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: phpmyadmin
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      containers:
+        - name: phpmyadmin
+          image: {{ .Values.phpmyadmin.image.repository }}:{{ .Values.phpmyadmin.image.tag }}
+          imagePullPolicy: {{ .Values.phpmyadmin.image.pullPolicy }}
+          ports:
+            - containerPort: 80
+          env:
+            - name: PMA_HOST
+              value: {{ include "helm-weekly.fullname" . }}-mysql
+            - name: PMA_PORT
+              value: "3306"
+            {{- if .Values.phpmyadmin.absoluteUri }}
+            - name: PMA_ABSOLUTE_URI
+              value: {{ .Values.phpmyadmin.absoluteUri | quote }}
+            {{- end }}
+          resources:
+            requests:
+              cpu: {{ .Values.phpmyadmin.resources.requests.cpu | quote }}
+              memory: {{ .Values.phpmyadmin.resources.requests.memory | quote }}
+              {{- if gt (int .Values.phpmyadmin.resources.requests.gpu) 0 }}
+              nvidia.com/gpu: {{ .Values.phpmyadmin.resources.requests.gpu }}
+              {{- end }}
+            limits:
+              cpu: {{ .Values.phpmyadmin.resources.limits.cpu | quote }}
+              memory: {{ .Values.phpmyadmin.resources.limits.memory | quote }}
+              {{- if gt (int .Values.phpmyadmin.resources.limits.gpu) 0 }}
+              nvidia.com/gpu: {{ .Values.phpmyadmin.resources.limits.gpu }}
+              {{- end }}
+          volumeMounts:
+            - name: phpmyadmin-config
+              mountPath: /etc/phpmyadmin/config.user.inc.php
+              subPath: config.user.inc.php
+      volumes:
+        - name: phpmyadmin-config
+          configMap:
+            name: {{ include "helm-weekly.fullname" . }}-phpmyadmin
+{{- end }}

@@ -1,0 +1,37 @@
+{{- if .Values.backup.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "helm-weekly.fullname" . }}-mysql-backup
+  namespace: {{ include "helm-weekly.namespace" . }}
+  labels:
+    {{- include "helm-weekly.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backup
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: mysql-backup
+              image: {{ .Values.mysql.image.repository }}:{{ .Values.mysql.image.tag }}
+              imagePullPolicy: {{ .Values.mysql.image.pullPolicy }}
+              envFrom:
+                - secretRef:
+                    name: {{ include "helm-weekly.fullname" . }}-mysql
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  ts=$(date +%Y%m%d%H%M%S)
+                  mysqldump -h {{ include "helm-weekly.fullname" . }}-mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" > /backup/laravel-${ts}.sql
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: {{ include "helm-weekly.fullname" . }}-backup-pvc
+{{- end }}

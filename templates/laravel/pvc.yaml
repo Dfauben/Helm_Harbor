@@ -1,0 +1,15 @@
+{{- if .Values.laravel.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "helm-weekly.fullname" . }}-laravel-pvc
+  namespace: {{ include "helm-weekly.namespace" . }}
+  labels:
+    {{- include "helm-weekly.labels" . | nindent 4 }}
+    app.kubernetes.io/component: laravel
+spec:
+  accessModes: {{ toYaml .Values.laravel.persistence.accessModes | nindent 4 }}
+  resources:
+    requests:
+      storage: {{ .Values.laravel.persistence.size }}
+{{- end }}

@@ -1,0 +1,33 @@
+{{- if and .Values.phpmyadmin.enabled .Values.phpmyadmin.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "helm-weekly.fullname" . }}-phpmyadmin
+  namespace: {{ include "helm-weekly.namespace" . }}
+  labels:
+    {{- include "helm-weekly.labels" . | nindent 4 }}
+    app.kubernetes.io/component: phpmyadmin
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    {{- if .Values.phpmyadmin.ingress.useRegex }}
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    {{- end }}
+    {{- if .Values.phpmyadmin.ingress.rewriteTarget }}
+    nginx.ingress.kubernetes.io/rewrite-target: {{ .Values.phpmyadmin.ingress.rewriteTarget | quote }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.phpmyadmin.ingress.className }}
+  rules:
+    - {{- if .Values.phpmyadmin.ingress.host }}
+      host: {{ .Values.phpmyadmin.ingress.host }}
+      {{- end }}
+      http:
+        paths:
+          - path: {{ .Values.phpmyadmin.ingress.path }}
+            pathType: {{ .Values.phpmyadmin.ingress.pathType }}
+            backend:
+              service:
+                name: {{ include "helm-weekly.fullname" . }}-phpmyadmin
+                port:
+                  number: 80
+{{- end }}
